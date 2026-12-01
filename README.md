@@ -83,24 +83,38 @@ The run stops at the first failed stage and prints a summary. After a successful
 prints the line for the SCA pipeline (it does not set it):
 
 ```powershell
-$env:DT_SBOM_FILE = "C:\...\output\<release>\unigy_<release>_<timestamp>_SBOM.json"
+$env:DT_SBOM_FILE = "C:\...\output\<release>\UNIGY-<MM>-<DD>.json"
 ```
 
 ## Outputs
 
 For each run, in `output/<release>/`:
 
-- `unigy_<release>_<timestamp>_SBOM.json`: the SBOM, unchanged from the server
-- `unigy_<release>_<timestamp>_SBOM.manifest.json`: run ID, serial number, SHA-256,
+- `UNIGY-<MM>-<DD>.json`: the SBOM, unchanged from the server, named after the day it was
+  generated (e.g. `UNIGY-12-01.json`). A later run on the same day gets `UNIGY-12-01-2.json`,
+  then `-3`, and so on. Keep this name: the manifest, `LATEST.txt` and the register use it
+- `UNIGY-<MM>-<DD>.manifest.json`: run ID, server file name, serial number, SHA-256,
   size, Syft version, scope, generation time, component counts, the rules used and
   `rulesCompliant`
 - `LATEST.txt`: the filename of the most recent SBOM for that release
+
+And in `output/`:
+
+- `SBOM_Register.xlsx`: one row per SBOM with every detail from its manifest (UUID, file,
+  size, SHA-256, format, Syft version, scope, generation time, component counts, rule
+  compliance, server and local paths) and whether the file is still present. It is rebuilt
+  from all manifests after every run, so rows are never lost; manual edits are replaced.
+  If the workbook is open in Excel during a run, the run still succeeds with a warning;
+  close Excel and run `.\scripts\Update-SbomRegister.ps1`. Keep the original SBOM file
+  names: a renamed SBOM shows as "not present".
 
 On the server, each SBOM and its Syft log are kept in `/root/sbom/`.
 
 ## Safety
 
-- Every SBOM gets a timestamped name. Nothing is overwritten, on the server or locally.
+- Every SBOM gets a unique name: `UNIGY-<MM>-<DD>[-n].json` locally and
+  `unigy_<release>_<timestamp>_SBOM.json` on the server (both recorded in the manifest).
+  Nothing is overwritten, on the server or locally.
 - The SHA-256 changes on every scan (Syft writes a new serial number and timestamp),
   so compare hashes only within the same run. The manifest records the correct one.
 - A failed online update check from Syft is normal on the server (no internet access)

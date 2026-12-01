@@ -10,7 +10,8 @@
                        Syft scan with the agreed scope, validation, SHA-256
     3. Transfer      - copy to output\<release>\, compare size and SHA-256
     4. Validate      - local JSON/CycloneDX check, component count matches
-    5. Record        - write a manifest next to the SBOM and update LATEST.txt
+    5. Record        - write a manifest next to the SBOM, update LATEST.txt and
+                       rebuild output\SBOM_Register.xlsx
 
   Every run produces a uniquely named SBOM; nothing is ever overwritten,
   on the server or locally.
@@ -72,8 +73,10 @@ if (-not (Test-Path $ConfigFile)) { Write-Host "Config not found: $ConfigFile" -
 $cfg = Get-Content $ConfigFile -Raw | ConvertFrom-Json
 if ($Release) { $cfg.ReleaseVersion = $Release }
 
-$stamp    = Get-Date -Format "yyyyMMdd_HHmmss"
+$now      = Get-Date
+$stamp    = $now.ToString("yyyyMMdd_HHmmss")
 $runId    = "sbom_$($cfg.ReleaseVersion)_$stamp"
+# Server file: unique timestamped name (the server keeps every run)
 $sbomFile = "$($cfg.ProductName.ToLower())_$($cfg.ReleaseVersion)_${stamp}_SBOM.json"
 
 $logDir  = Join-Path $projectRoot "logs"
@@ -83,7 +86,15 @@ Start-Transcript -Path $logFile | Out-Null
 
 $outDir = Join-Path (Join-Path $projectRoot $cfg.LocalOutputDir) $cfg.ReleaseVersion
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$localSbom = Join-Path $outDir $sbomFile
+# Local file: named after the day, e.g. UNIGY-12-01.json; a later run on the same day
+# gets UNIGY-12-01-2.json, -3, ... so an existing SBOM is never overwritten.
+$dayName = "$($cfg.ProductName.ToUpper())-$($now.ToString('MM-dd'))"
+$localName = "$dayName.json"
+for ($n = 2; (Test-Path (Join-Path $outDir $localName)) -or
+             (Test-Path (Join-Path $outDir ([IO.Path]::ChangeExtension($localName, ".manifest.json")))); $n++) {
+    $localName = "$dayName-$n.json"
+}
+$localSbom = Join-Path $outDir $localName
 
 Write-Host "  Run ID:   $runId"
 Write-Host "  Server:   $($cfg.Server)"
@@ -212,7 +223,8 @@ $manifest = [ordered]@{
     runId            = $runId
     product          = $cfg.ProductName
     releaseVersion   = $cfg.ReleaseVersion
-    sbomFile         = $sbomFile
+    sbomFile         = $localName
+    serverFile       = $sbomFile
     localPath        = $localSbom
     serverPath       = "$($cfg.Server):$($v.REMOTEPATH)"
     serialNumber     = $v.SERIAL
@@ -245,9 +257,16 @@ $manifest = [ordered]@{
 }
 $manifestPath = [IO.Path]::ChangeExtension($localSbom, ".manifest.json")
 $manifest | ConvertTo-Json | Set-Content $manifestPath -Encoding UTF8
-Set-Content (Join-Path $outDir "LATEST.txt") $sbomFile -Encoding ASCII
+Set-Content (Join-Path $outDir "LATEST.txt") $localName -Encoding ASCII
 Pass "Manifest: $manifestPath"
-Pass "LATEST.txt -> $sbomFile"
+Pass "LATEST.txt -> $localName"
+# The Excel register is a convenience; a problem with it never fails the run.
+try {
+    $register = & (Join-Path $PSScriptRoot "Update-SbomRegister.ps1") -OutputRoot (Join-Path $projectRoot $cfg.LocalOutputDir)
+    Pass "Register: $($register.Path) ($($register.SBOMs) SBOMs)"
+} catch {
+    Warn "Excel register not updated: $($_.Exception.Message)"
+}
 Done
 
 Show-Summary
