@@ -1,0 +1,15 @@
+{
+  "Server": "root@172.29.100.90",
+  "ProductName": "Unigy",
+  "ReleaseVersion": "6.2.1",
+
+  "SyftVersion": "1.57.2",
+  "ScanDir": "/opt/ipc",
+  "Exclude": "./cop/patch/**",
+  "OutputFormat": "cyclonedx-json@1.6",
+
+  "RemoteWorkDir": "/root/sbom",
+  "LocalOutputDir": "output",
+  "MinComponents": 100,
+  "MinFreeMB": 1024
+}

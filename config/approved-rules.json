@@ -1,0 +1,10 @@
+{
+  "_note": "Approved UNIGY SBOM generation rules 1-6, agreed with Nikolay (client security lead). Do not change any value without his approval. Invoke-SbomGeneration.ps1 stops before connecting to the server if config/sbom.config.json differs from these values, unless it is run with -AllowScopeChange (the deviation is then recorded in the manifest).",
+  "ScanDir": "/opt/ipc",
+  "Exclude": "./cop/patch/**",
+  "FileMetadataSelection": "none",
+  "OutputFormat": "cyclonedx-json@1.6",
+  "SyftVersion": "1.57.2",
+  "ProductName": "Unigy",
+  "SourceVersion": "<release>"
+}
