@@ -10,6 +10,7 @@
 
   "RemoteWorkDir": "/root/sbom",
   "LocalOutputDir": "output",
+  "RegisterCopyDir": "%USERPROFILE%\\Downloads",
   "MinComponents": 100,
   "MinFreeMB": 1024
 }

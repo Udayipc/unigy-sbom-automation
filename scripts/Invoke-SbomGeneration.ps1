@@ -262,8 +262,11 @@ Pass "Manifest: $manifestPath"
 Pass "LATEST.txt -> $localName"
 # The Excel register is a convenience; a problem with it never fails the run.
 try {
-    $register = & (Join-Path $PSScriptRoot "Update-SbomRegister.ps1") -OutputRoot (Join-Path $projectRoot $cfg.LocalOutputDir)
+    $copyDir = if ($cfg.PSObject.Properties["RegisterCopyDir"]) { [string]$cfg.RegisterCopyDir } else { "" }
+    $register = & (Join-Path $PSScriptRoot "Update-SbomRegister.ps1") -OutputRoot (Join-Path $projectRoot $cfg.LocalOutputDir) -CopyTo $copyDir
     Pass "Register: $($register.Path) ($($register.SBOMs) SBOMs)"
+    if ($register.CopyPath) { Pass "Register copy: $($register.CopyPath)" }
+    if ($register.CopyError) { Warn $register.CopyError }
 } catch {
     Warn "Excel register not updated: $($_.Exception.Message)"
 }
