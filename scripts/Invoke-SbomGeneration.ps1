@@ -34,6 +34,24 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Turn off QuickEdit mode for this console window while the script runs.
+# Otherwise a click inside the window selects text and Windows pauses the
+# script until Enter is pressed. Best effort: never stops the run.
+try {
+    Add-Type -Namespace SbomConsole -Name Native -MemberDefinition @"
+[DllImport("kernel32.dll")] public static extern System.IntPtr GetStdHandle(int nStdHandle);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(System.IntPtr h, out uint mode);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(System.IntPtr h, uint mode);
+"@ -ErrorAction Stop
+    $stdin = [SbomConsole.Native]::GetStdHandle(-10)
+    [uint32]$mode = 0
+    if ([SbomConsole.Native]::GetConsoleMode($stdin, [ref]$mode)) {
+        # Clear ENABLE_QUICK_EDIT_MODE (0x40); keep ENABLE_EXTENDED_FLAGS (0x80) set
+        [void][SbomConsole.Native]::SetConsoleMode($stdin, (($mode -band (-bnot 0x40)) -bor 0x80))
+    }
+} catch { }
+
 $projectRoot = Split-Path $PSScriptRoot -Parent
 if (-not $ConfigFile) { $ConfigFile = Join-Path $projectRoot "config\sbom.config.json" }
 
@@ -262,8 +280,11 @@ Pass "Manifest: $manifestPath"
 Pass "LATEST.txt -> $localName"
 # The Excel register is a convenience; a problem with it never fails the run.
 try {
-    $register = & (Join-Path $PSScriptRoot "Update-SbomRegister.ps1") -OutputRoot (Join-Path $projectRoot $cfg.LocalOutputDir)
+    $copyDir = if ($cfg.PSObject.Properties["RegisterCopyDir"]) { [string]$cfg.RegisterCopyDir } else { "" }
+    $register = & (Join-Path $PSScriptRoot "Update-SbomRegister.ps1") -OutputRoot (Join-Path $projectRoot $cfg.LocalOutputDir) -CopyTo $copyDir
     Pass "Register: $($register.Path) ($($register.SBOMs) SBOMs)"
+    if ($register.CopyPath) { Pass "Register copy: $($register.CopyPath)" }
+    if ($register.CopyError) { Warn $register.CopyError }
 } catch {
     Warn "Excel register not updated: $($_.Exception.Message)"
 }

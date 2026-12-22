@@ -13,11 +13,23 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputRoot
+    [string]$OutputRoot,
+    # Folder that also gets a copy of the register (e.g. %USERPROFILE%\Downloads). Empty = no copy.
+    [string]$CopyTo
 )
 $ErrorActionPreference = "Stop"
-# (PowerShell 5.1 leaves $PSScriptRoot empty inside param() defaults, so set the default here)
-if (-not $OutputRoot) { $OutputRoot = Join-Path (Split-Path $PSScriptRoot -Parent) "output" }
+# (PowerShell 5.1 leaves $PSScriptRoot empty inside param() defaults, so set the defaults here)
+$projectRoot = Split-Path $PSScriptRoot -Parent
+if (-not $OutputRoot) {
+    $OutputRoot = Join-Path $projectRoot "output"
+    # Run on its own: take the copy folder from the config, as a normal run does
+    if (-not $PSBoundParameters.ContainsKey("CopyTo")) {
+        try {
+            $cfg = Get-Content (Join-Path $projectRoot "config\sbom.config.json") -Raw | ConvertFrom-Json
+            if ($cfg.PSObject.Properties["RegisterCopyDir"]) { $CopyTo = [string]$cfg.RegisterCopyDir }
+        } catch {}
+    }
+}
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -147,4 +159,18 @@ try {
     Remove-Item $temp -Force -ErrorAction SilentlyContinue
     throw "Cannot replace $register (is it open in Excel?). Close it and run .\scripts\Update-SbomRegister.ps1"
 }
-[pscustomobject]@{ Path = $register; SBOMs = $manifests.Count }
+
+# Optional copy (only SBOM_Register.xlsx in that folder is ever written; nothing else is touched)
+$copyPath = $null; $copyError = $null
+if ($CopyTo) {
+    $copyDir = [Environment]::ExpandEnvironmentVariables($CopyTo)
+    $target = Join-Path $copyDir "SBOM_Register.xlsx"
+    try {
+        if (-not (Test-Path -LiteralPath $copyDir -PathType Container)) { throw "folder not found" }
+        Copy-Item -LiteralPath $register -Destination $target -Force
+        $copyPath = $target
+    } catch {
+        $copyError = "Register copy not updated: $target (is it open in Excel?). Close it and run .\scripts\Update-SbomRegister.ps1"
+    }
+}
+[pscustomobject]@{ Path = $register; SBOMs = $manifests.Count; CopyPath = $copyPath; CopyError = $copyError }

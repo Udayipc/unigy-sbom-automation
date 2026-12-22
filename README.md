@@ -108,6 +108,11 @@ And in `output/`:
   close Excel and run `.\scripts\Update-SbomRegister.ps1`. Keep the original SBOM file
   names: a renamed SBOM shows as "not present".
 
+A copy of `SBOM_Register.xlsx` is also saved to the folder in `RegisterCopyDir` in
+`config/sbom.config.json` (default `%USERPROFILE%\Downloads`). Only `SBOM_Register.xlsx`
+in that folder is written; other files there are never touched. Remove the setting to
+turn the copy off.
+
 On the server, each SBOM and its Syft log are kept in `/root/sbom/`.
 
 ## Safety
